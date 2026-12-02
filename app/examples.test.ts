@@ -12,6 +12,25 @@ describe('site examples', () => {
     }
   });
 
+  it('never draws a list node pointing two ways at once', () => {
+    // 第 i 個空隙是 'next' 表示 i 指向 i+1，'prev' 表示 i+1 指向 i：節點 i 往外的箭頭是右邊的 'next'、左邊的 'prev'。
+    // 反轉串列時忘了拿掉舊的箭頭，就會畫出 1 ← 2 → 3 這種不可能的樣子
+    const twoWays: string[] = [];
+    for (const id of EXAMPLE_IDS) {
+      for (const [n, step] of (exampleOf(id).doc.steps ?? []).entries()) {
+        for (const el of step.elements) {
+          if (el.type !== 'list' || el.variant !== 'linked' || !el.links) continue;
+          const links = el.links;
+          el.items.forEach((_, i) => {
+            const out = Number(links[i] === 'next') + Number(i > 0 && links[i - 1] === 'prev') + Number(i === el.items.length - 1 && el.cycle !== undefined);
+            if (out > 1) twoWays.push(`${id} step ${n + 1}, ${el.id} node ${i}: ${links.join(', ')}`);
+          });
+        }
+      }
+    }
+    expect(twoWays).toEqual([]);
+  });
+
   it('labels every example with a short topic in both languages, a different one each', () => {
     for (const locale of ['en', 'zh-TW'] as const) {
       const topics = EXAMPLE_IDS.map((id) => exampleOf(id).topic[locale]);

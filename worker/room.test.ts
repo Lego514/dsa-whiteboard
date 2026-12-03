@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VIEW_ID } from '../src/collab/messages';
-import { applyBatch, cleanName, loadDoc, parseClientMessage, viewIdOf } from './room';
+import { applyBatch, cleanName, loadDoc, parseClientMessage, rejectedBatch, viewIdOf } from './room';
 
 const v = (id: string, value = '1') => ({ type: 'var', id, x: 0, y: 0, name: id, value });
 
@@ -15,6 +15,16 @@ describe('room rules', () => {
     expect(parseClientMessage(JSON.stringify({ t: 'ops', batch: 1, ops: [{ k: 'del', id: 'Bad Id!' }] }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ t: 'cursor', at: { x: Number.MAX_VALUE, y: 0 } }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ t: 'shout' }))).toBeNull();
+  });
+
+  it('tells which batch an unreadable message was, so the client can drop it instead of resending', () => {
+    // 修改的內容不對（伺服器不認得的元件），但看得出是第 7 批
+    expect(rejectedBatch(JSON.stringify({ t: 'ops', batch: 7, ops: [{ k: 'put', el: { type: 'nope', id: 'x' } }] }))).toBe(7);
+    // 不是修改、或連第幾批都讀不出來：不說
+    expect(rejectedBatch(JSON.stringify({ t: 'cursor', at: { x: Number.MAX_VALUE, y: 0 } }))).toBeUndefined();
+    expect(rejectedBatch(JSON.stringify({ t: 'ops', batch: -1, ops: [] }))).toBeUndefined();
+    expect(rejectedBatch(JSON.stringify({ t: 'ops', batch: '7' }))).toBeUndefined();
+    expect(rejectedBatch('not json')).toBeUndefined();
   });
 
   it('cleans up names', () => {

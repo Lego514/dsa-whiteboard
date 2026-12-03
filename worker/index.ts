@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { MAX_PEERS, PEER_COLORS, ROOM_ID, VIEW_ID, type Peer, type ServerMessage } from '../src/collab/messages';
 import { EMPTY_DOC } from '../src/lib/model';
 import type { BoardDoc } from '../src/schema';
-import { applyBatch, cleanName, loadDoc, parseClientMessage, viewIdOf } from './room';
+import { applyBatch, cleanName, loadDoc, parseClientMessage, rejectedBatch, viewIdOf } from './room';
 
 // 白板共用房間的伺服器（Cloudflare Workers）：每個房間是一個 Durable Object，
 // 所有人的 WebSocket 都連到同一個物件，由它決定修改的先後、轉發給大家、把內容存起來。
@@ -94,21 +94,22 @@ export class Room extends DurableObject<Env> {
     if (!seat || typeof raw !== 'string') return;
     const me = seat.peer;
     const message = parseClientMessage(raw);
+    // 退回時說是哪一批，用戶端才會丟掉那批、不在重新同步後重送（不然會一直送、一直被退回）
     if (!message) {
-      this.send(ws, { t: 'reject', reason: 'invalid' });
+      this.send(ws, { t: 'reject', reason: 'invalid', batch: rejectedBatch(raw) });
       await this.resync(ws, seat);
       return;
     }
     switch (message.t) {
       case 'ops': {
         if (me.viewer) {
-          this.send(ws, { t: 'reject', reason: 'read_only' });
+          this.send(ws, { t: 'reject', reason: 'read_only', batch: message.batch });
           await this.resync(ws, seat);
           return;
         }
         const result = applyBatch(await this.load(), message.ops);
         if (!result.ok) {
-          this.send(ws, { t: 'reject', reason: result.reason });
+          this.send(ws, { t: 'reject', reason: result.reason, batch: message.batch });
           await this.resync(ws, seat);
           return;
         }

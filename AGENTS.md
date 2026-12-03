@@ -62,7 +62,7 @@ e2e/            Playwright；collab.spec.ts 用兩個瀏覽器測一起編輯
 - **介面文字只放在 `src/i18n/`**，兩個語言的 key 要一樣（有測試檢查）。
 - **純邏輯放 `src/lib/`、寫成純函式並寫單元測試**；元件只負責畫面和事件。
 - **`model.ts` 和 `bits.ts`、`unionFind.ts`、`trie.ts` 互相引用**：這些檔案的頂層（常數、`const x = ...`）不能用到 model 的值，只能在函式裡用，不然看誰先載入，會讀到還沒初始化的值。
-- **一起編輯的同步規則**：每個元件為單位，伺服器收到的順序決定誰贏（last-write-wins）；自己還沒被確認的修改，不套用別人對同一個元件的修改；復原只退回自己的動作（別人的修改會套進復原紀錄的每個版本）。改這部分要跑 `src/collab/client.test.ts`（模擬網路的收斂測試）。
+- **一起編輯的同步規則**：每個元件為單位，伺服器收到的順序決定誰贏（last-write-wins）；自己還沒被確認的修改，不套用別人對同一個元件的修改；復原只退回自己的動作（別人的修改會套進復原紀錄的每個版本）。改這部分要跑 `src/collab/client.test.ts`（模擬網路的收斂測試）。伺服器退回一批修改（白板太大、格式不對、只能看）時，`reject` 帶著那批的 `batch`（格式不對的用 `rejectedBatch` 讀），接著送 `init` 重新同步；用戶端丟掉那批、換回房間的內容、不再重送（以前會一直退回、重送），`CollabStatus.rejected` 讓標題列說為什麼，之後有修改被接受就清掉。同一條連線上的第二個 `init` 是重新同步，不重送還在路上的修改；舊版伺服器沒帶 `batch` 時，太大、只能看的退回當作最早還沒回的那批。
 - **共用伺服器只接受 `wrangler.jsonc` 裡 `ALLOWED_ORIGINS` 列的網址**；新的網站要用共用，就加在這裡。
 - **只能看的連結**（v0.1.21）：`/room/<房間代碼>` 能改、`/view/<只能看的代碼>` 只能看。只能看的代碼是房間代碼的 SHA-256（`worker/room.ts` 的 `viewIdOf`），Durable Object 用 `room:<只能看的代碼>` 當名字，兩種連結找到同一個房間；能不能改由 worker 決定（轉給房間時自己設 `role`），只能看的人送修改會收到 `reject: read_only`。能改的人的 `init` 帶 `viewId`（`CollabStatus.viewId`），`ShareControls` 的 `viewLink(viewId)` 組出連結；白板的 `collab.viewOnly` 拿掉元件庫、工具列、記一步，畫布只能拖、快捷鍵只留縮放和說明，第一次有內容時放到畫面中間。Durable Object 的名字前面的 `room:` 是最早的房間用房間代碼當名字時留下的，改掉的話現有的房間會找不到，不要改。
 - **`readOnlySteps`、`startAtStep`**（v0.1.18）：給做好的步驟用（刷題教練的參考板書）。`readOnlySteps` 讓播放列的說明變成會換行的文字、拿掉「從這步繼續編輯」「刪除這一步」，只留「停止播放」；`startAtStep` 一打開就從那一步播放。

@@ -210,6 +210,13 @@
   text-overflow: ellipsis;
 }
 
+/* 房間退回了剛才的修改：整句看得到（換行），顏色跟其他錯誤一樣 */
+.board-save[data-alert] {
+  color: var(--danger);
+  white-space: normal;
+  line-height: 1.3;
+}
+
 .board-body {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
@@ -3119,9 +3126,9 @@ input.board-dp-head-input {
 }
 
 /* 手機上標題列放不下：共用時連線狀態看頭像就好（選單裡有文字）。
-   只能看的人留著，才知道自己為什麼不能改 */
+   只能看的人留著，才知道自己為什麼不能改；修改被房間退回的提示也留著 */
 @media (max-width: 480px) {
-  .board:not([data-view-only]) .board-head:has(.board-peers) .board-save {
+  .board:not([data-view-only]) .board-head:has(.board-peers) .board-save:not([data-alert]) {
     display: none;
   }
 }

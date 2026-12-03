@@ -38,8 +38,14 @@ export type ServerMessage =
   | { t: 'join'; peer: Peer }
   | { t: 'leave'; id: string }
   | { t: 'peer'; peer: Peer }
-  /** 修改沒被接受（格式不對、白板太大、只能看的人送了修改），接著會送一次 init */
-  | { t: 'reject'; reason: 'invalid' | 'too_large' | 'read_only' };
+  /**
+   * 修改沒被接受，接著會送一次 init（重新同步）。batch 是被退回的那一批，用戶端才知道要丟掉哪些修改、不再重送；
+   * 格式不對到連 batch 都讀不出來，或退回的不是修改（例如游標）時沒有。舊版伺服器也沒有
+   */
+  | { t: 'reject'; reason: RejectReason; batch?: number };
+
+/** 修改被退回的原因：格式不對、白板太大、只能看的人送了修改 */
+export type RejectReason = 'invalid' | 'too_large' | 'read_only';
 
 /** 房間代碼：小寫英數，產生時用 16 個字元，猜不到 */
 export const ROOM_ID = /^[a-z0-9]{8,32}$/;

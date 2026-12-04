@@ -1,12 +1,15 @@
 import type { BoardDoc } from '../schema';
-import type { ClientMessage, Peer, ServerMessage } from './messages';
+import type { ClientMessage, Peer, RejectReason, ServerMessage } from './messages';
 import { distinctGuestName } from './names';
 import { applyOps, opKey, STEPS_KEY, type Op } from './ops';
 
 // 共用房間的連線。伺服器依收到的順序決定誰的修改最後算數，再送給所有人（包含自己）。
 //
-// 自己改過、伺服器還沒確認的東西（pending），別人對同一個東西的修改先不套用：
+// 自己改過、伺服器還沒確認的東西（inflight），別人對同一個東西的修改先不套用：
 // 自己的那筆會排在後面，最後大家都會停在自己的版本。這樣每個人看到的結果都一樣。
+//
+// 伺服器退回的那批（白板太大、格式不對）就不算自己改過的了：重新同步時換回房間的內容，也不再重送，
+// 不然會一直送、一直被退回。
 
 export interface CollabStatus {
   state: 'connecting' | 'open' | 'offline' | 'full';
@@ -14,6 +17,17 @@ export interface CollabStatus {
   peers: Peer[];
   /** 只能看的連結用的代碼；只有能改的人拿得到 */
   viewId?: string;
+  /**
+   * 自己最近一次被房間退回的修改是為什麼（例如白板太大）：那次的修改已經換回房間的內容。
+   * 之後有修改被接受就清掉
+   */
+  rejected?: RejectReason;
+}
+
+/** 送出了、伺服器還沒回的一批修改：第幾批、改了哪些東西 */
+interface Sent {
+  batch: number;
+  keys: string[];
 }
 
 export interface CollabCallbacks {
@@ -47,8 +61,11 @@ export class CollabClient {
   /** 還沒送出的修改（同一個東西只留最後一次） */
   private queue = new Map<string, Op>();
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  /** 送出了但伺服器還沒確認：每個東西還差幾筆確認 */
-  private pending = new Map<string, number>();
+  /** 送出了但伺服器還沒確認或退回的，依送出的順序；伺服器也照這個順序回 */
+  private inflight: Sent[] = [];
+  /** 這條連線收過 init 了：再來的 init 是修改被退回後的重新同步，不是剛連上 */
+  private joined = false;
+  private rejected: RejectReason | undefined;
   private me: Peer | undefined;
   private viewId: string | undefined;
   private peers = new Map<string, Peer>();
@@ -68,6 +85,7 @@ export class CollabClient {
 
   connect(): void {
     this.closed = false;
+    this.joined = false;
     this.setState('connecting');
     const url = new URL(this.url);
     url.searchParams.set('name', this.name);
@@ -139,11 +157,8 @@ export class CollabClient {
     if (this.queue.size === 0 || this.ws?.readyState !== WebSocket.OPEN || this.state !== 'open') return;
     const ops = [...this.queue.values()];
     this.queue.clear();
-    for (const op of ops) {
-      const key = opKey(op);
-      this.pending.set(key, (this.pending.get(key) ?? 0) + 1);
-    }
     this.batch += 1;
+    this.inflight.push({ batch: this.batch, keys: ops.map(opKey) });
     this.post({ t: 'ops', batch: this.batch, ops });
   }
 
@@ -153,39 +168,21 @@ export class CollabClient {
 
   /** 自己改過、還沒被確認的東西 */
   private dirtyKeys(): Set<string> {
-    return new Set([...this.queue.keys(), ...[...this.pending].filter(([, n]) => n > 0).map(([key]) => key)]);
+    return new Set([...this.queue.keys(), ...this.inflight.flatMap((sent) => sent.keys)]);
   }
 
   private receive(message: ServerMessage): void {
     switch (message.t) {
-      case 'init': {
-        this.backoff = 500;
-        this.me = message.you;
-        this.viewId = message.viewId;
-        this.peers = new Map(message.peers.map((peer) => [peer.id, peer]));
-        const local = this.cb.getDoc();
-        // 建立房間的人把自己的白板放上去；重新連上時，把斷線期間自己改的東西補上去
-        const keys = message.empty && this.seed ? keysOf(local) : this.dirtyKeys();
-        this.seed = false;
-        const mine = opsFor(local, keys);
-        this.pending.clear();
-        this.queue.clear();
-        this.cb.onInit(applyOps(message.doc, mine));
-        this.setState('open');
-        this.takeDistinctName(message.peers);
-        if (mine.length > 0) {
-          this.send(mine);
-          this.flush();
-        }
+      case 'init':
+        this.init(message);
         return;
-      }
       case 'ops': {
         if (message.from === this.me?.id) {
-          for (const op of message.ops) {
-            const key = opKey(op);
-            const left = (this.pending.get(key) ?? 0) - 1;
-            if (left > 0) this.pending.set(key, left);
-            else this.pending.delete(key);
+          this.inflight = this.inflight.filter((sent) => sent.batch !== message.batch);
+          // 有修改被接受了，「剛才的修改被退回」的提示就不用再留著
+          if (this.rejected) {
+            this.rejected = undefined;
+            this.emit();
           }
           return;
         }
@@ -210,8 +207,50 @@ export class CollabClient {
         this.emit();
         return;
       case 'reject':
+        this.reject(message.reason, message.batch);
         return;
     }
+  }
+
+  private init(message: Extract<ServerMessage, { t: 'init' }>): void {
+    this.backoff = 500;
+    this.me = message.you;
+    this.viewId = message.viewId;
+    this.peers = new Map(message.peers.map((peer) => [peer.id, peer]));
+    const local = this.cb.getDoc();
+    if (this.joined) {
+      // 同一條連線上的重新同步（有修改被退回）：被退回的那批已經不算自己改過的，換回房間的內容。
+      // 之後送出的還在路上，伺服器照樣會處理，所以留著、不重送；重送的話被退回的會跟著一直重送
+      this.cb.onInit(applyOps(message.doc, opsFor(local, this.dirtyKeys())));
+      this.emit();
+      return;
+    }
+    this.joined = true;
+    // 建立房間的人把自己的白板放上去；重新連上時，把斷線期間自己改的東西補上去
+    const keys = message.empty && this.seed ? keysOf(local) : this.dirtyKeys();
+    this.seed = false;
+    const mine = opsFor(local, keys);
+    this.inflight = [];
+    this.queue.clear();
+    this.cb.onInit(applyOps(message.doc, mine));
+    this.setState('open');
+    this.takeDistinctName(message.peers);
+    if (mine.length > 0) {
+      this.send(mine);
+      this.flush();
+    }
+  }
+
+  /** 伺服器退回一批修改：丟掉那批，接著來的 init 會把那些東西換回房間的內容 */
+  private reject(reason: RejectReason, batch: number | undefined): void {
+    // 舊版伺服器不說是哪一批。白板太大、只能看這兩種一定是修改被退回，伺服器又照收到的順序回，
+    // 所以是最早送出、還沒回的那批；格式不對的也可能是游標，猜不出來就什麼都不丟
+    const which = batch ?? (reason === 'invalid' ? undefined : this.inflight[0]?.batch);
+    const dropped = this.inflight.find((sent) => sent.batch === which);
+    if (!dropped) return;
+    this.inflight = this.inflight.filter((sent) => sent !== dropped);
+    this.rejected = reason;
+    this.emit();
   }
 
   /** 房間裡已經有人用同一個預設名字（例如同一個瀏覽器開了兩個分頁），這次就換一個；不存起來，下次照舊 */
@@ -228,7 +267,7 @@ export class CollabClient {
   }
 
   private emit(): void {
-    this.cb.onStatus({ state: this.state, me: this.me, peers: [...this.peers.values()], viewId: this.viewId });
+    this.cb.onStatus({ state: this.state, me: this.me, peers: [...this.peers.values()], viewId: this.viewId, rejected: this.rejected });
   }
 }
 

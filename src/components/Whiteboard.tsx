@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { applyOps, diffDocs, rebaseHistory } from '../collab/ops';
-import { RoomContext, roomLabel } from '../collab/context';
+import { rejectionLabel, RoomContext, roomLabel } from '../collab/context';
 import { localGuestName } from '../collab/names';
 import { useCollab, type CollabOptions } from '../collab/useCollab';
 import { BOARD_COLORS, BOARD_MAX_BYTES, CELL_COLORS, type BoardColor, type CellColor } from '../constants';
@@ -1642,9 +1642,12 @@ function Editor<R>({
   const grid = 24 * view.zoom;
 
   /** 說清楚存在哪裡，例如只在這台裝置，或會同步到雲端；共用時是連線狀態 */
+  const saveLabel = tooLarge ? t.board.tooLarge : collab ? roomLabel(room.status, t) : saving ? t.board.saving : (savedLabel ?? t.board.savedLocal);
+  // 房間退回了剛才的修改：用警告的顏色，手機上平常收起來的狀態也要顯示，不然修改像是自己不見
+  const rejected = !tooLarge && !!collab && rejectionLabel(room.status, t) !== undefined;
   const saveStatus = (
-    <span className="board-save" aria-live="polite">
-      {tooLarge ? t.board.tooLarge : collab ? roomLabel(room.status, t) : saving ? t.board.saving : (savedLabel ?? t.board.savedLocal)}
+    <span className="board-save" aria-live="polite" title={saveLabel} data-alert={rejected || undefined}>
+      {saveLabel}
     </span>
   );
 

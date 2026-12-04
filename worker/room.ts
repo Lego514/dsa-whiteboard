@@ -14,23 +14,39 @@ const opSchema = z.discriminatedUnion('k', [
   z.object({ k: z.literal('steps'), steps: z.array(boardStepSchema).max(50) }),
 ]);
 
+const batchNumber = z.number().int().min(0);
+
 export const clientMessageSchema = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('ops'), batch: z.number().int().min(0), ops: z.array(opSchema).min(1).max(1000) }),
+  z.object({ t: z.literal('ops'), batch: batchNumber, ops: z.array(opSchema).min(1).max(1000) }),
   z.object({ t: z.literal('cursor'), at: point.nullable() }),
   z.object({ t: z.literal('rename'), name: z.string() }),
 ]);
 export type ParsedClientMessage = z.infer<typeof clientMessageSchema>;
 
+/** 只看是不是一批修改、第幾批，裡面的修改對不對不管 */
+const opsHeaderSchema = z.object({ t: z.literal('ops'), batch: batchNumber });
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 /** 解析一則用戶端訊息；格式不對就是 null */
 export function parseClientMessage(raw: string): ParsedClientMessage | null {
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  const parsed = clientMessageSchema.safeParse(data);
+  const parsed = clientMessageSchema.safeParse(parseJson(raw));
   return parsed.success ? parsed.data : null;
+}
+
+/**
+ * 格式不對的訊息如果是一批修改，是第幾批。退回時帶著它，用戶端才知道丟掉哪一批：
+ * 例如新版用戶端有伺服器還不認得的元件，不丟掉的話重新同步後會一直重送、一直被退回
+ */
+export function rejectedBatch(raw: string): number | undefined {
+  const parsed = opsHeaderSchema.safeParse(parseJson(raw));
+  return parsed.success ? parsed.data.batch : undefined;
 }
 
 /** 名字去頭尾空白、最多 30 個字，空的就用預設 */

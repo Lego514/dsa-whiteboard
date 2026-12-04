@@ -13,7 +13,7 @@ export type { HeaderMenuItem } from './components/HeaderMenu';
 export type { HelpAction } from './components/HelpPanel';
 export type { Locale, Messages } from './i18n';
 export type { CollabStatus } from './collab/client';
-export { newRoomId, PEER_COLORS, ROOM_ID, VIEW_ID, type Peer, type PeerColor } from './collab/messages';
+export { newRoomId, PEER_COLORS, ROOM_ID, VIEW_ID, type Peer, type PeerColor, type RejectReason } from './collab/messages';
 export { distinctGuestName, guestName, isOldGuestName, localGuestName } from './collab/names';
 export type { CollabOptions } from './collab/useCollab';
 export { EMPTY_DOC, MAX_STEPS, type BoardStep } from './lib/model';

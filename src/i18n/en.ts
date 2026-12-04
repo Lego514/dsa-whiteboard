@@ -60,6 +60,8 @@ export const en: Messages = {
     connecting: 'Connecting…',
     offline: 'Offline, reconnecting…',
     full: 'This room is full (8 people max)',
+    tooLarge: 'Board too big to share, so your last change was undone',
+    rejected: 'The room didn’t accept your last change, so it was undone',
   },
   board: {
     close: 'Close',

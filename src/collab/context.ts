@@ -19,11 +19,21 @@ export function peopleOf(status: CollabStatus | null) {
   return [...(status.me ? [status.me] : []), ...status.peers];
 }
 
+/** 剛才的修改被房間退回、白板換回房間的內容：要告訴使用者為什麼。只能看的人本來就不能改，不用另外說 */
+export function rejectionLabel(status: CollabStatus | null, t: Messages): string | undefined {
+  if (status?.state !== 'open') return undefined;
+  if (status.rejected === 'too_large') return t.collab.tooLarge;
+  if (status.rejected === 'invalid') return t.collab.rejected;
+  return undefined;
+}
+
 /** 標題列上的連線狀態 */
 export function roomLabel(status: CollabStatus | null, t: Messages): string {
   switch (status?.state) {
     case 'open':
-      return status.me?.viewer ? t.collab.viewing(peopleOf(status).length) : t.collab.people(peopleOf(status).length);
+      return (
+        rejectionLabel(status, t) ?? (status.me?.viewer ? t.collab.viewing(peopleOf(status).length) : t.collab.people(peopleOf(status).length))
+      );
     case 'offline':
       return t.collab.offline;
     case 'full':

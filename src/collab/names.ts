@@ -84,7 +84,7 @@ export function distinctGuestName(name: string, taken: readonly string[], random
   const usedAnimals = new Set(others.map((key) => key.animal));
   const freshAnimal = free.filter((key) => !usedAnimals.has(key.animal));
   const pool = freshAnimal.length > 0 ? freshAnimal : free;
-  // 名單只有 144 組，房間最多 8 個人，一定有沒人用的
+  // 名單只有 144 組，房間最多 8 個能改的人加 16 個只能看的人，一定有沒人用的
   const pick = pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
   return nameOf(pick, mine.locale);
 }

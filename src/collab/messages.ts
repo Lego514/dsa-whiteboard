@@ -15,7 +15,7 @@ export interface Peer {
 export const PEER_COLORS = ['blue', 'red', 'green', 'orange', 'purple', 'teal', 'pink', 'brown'] as const;
 export type PeerColor = (typeof PEER_COLORS)[number];
 
-/** 一個房間最多幾個人 */
+/** 一個房間最多幾個能改的人；只能看的人另外算（伺服器的 MAX_VIEWERS） */
 export const MAX_PEERS = PEER_COLORS.length;
 
 export type ClientMessage =
@@ -47,8 +47,11 @@ export type ServerMessage =
 /** 修改被退回的原因：格式不對、白板太大、只能看的人送了修改 */
 export type RejectReason = 'invalid' | 'too_large' | 'read_only';
 
-/** 房間代碼：小寫英數，產生時用 16 個字元，猜不到 */
-export const ROOM_ID = /^[a-z0-9]{8,32}$/;
+/**
+ * 房間代碼：小寫英數，產生時用 16 個字元，猜不到。拿到代碼就能改，所以短的不收：
+ * newRoomId 從第一版起就是 16 個字，不會有比這短的房間
+ */
+export const ROOM_ID = /^[a-z0-9]{16,32}$/;
 
 /**
  * 只能看的代碼：從房間代碼算出來（SHA-256），拿到它的人反推不出房間代碼，也就不能改。

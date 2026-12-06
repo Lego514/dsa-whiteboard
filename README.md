@@ -13,7 +13,7 @@ A whiteboard for tracing data structures and algorithms by hand, with step-by-st
 - **Elements that behave like the real thing.** 20+ elements, from arrays and pointers to trees, graphs, heaps, Union-Find, tries, DP tables, and intervals. A linked list's links reverse one at a time, a heap sifts values into place, Union-Find compresses paths, and a DP table draws arrows from the cells it depends on.
 - **Paste a LeetCode example.** `nums = [2,7,11,15], target = 9` becomes an array and a variable; `root = [3,9,20,null,null,15,7]` becomes a tree.
 - **Step-by-step playback.** Record the board as steps with a caption each, then play them back; elements slide from one step to the next. Code boxes can be traced line by line.
-- **Live co-editing.** Share a link and up to 8 people edit together with their cursors on the canvas. A second, view-only link lets someone watch, such as an interviewer in a mock interview.
+- **Live co-editing.** Share a link and up to 8 people edit together with their cursors on the canvas. A second, view-only link lets up to 16 more watch, such as an interviewer in a mock interview.
 - **Export and themes.** Save a PNG of the board or the current step. English and Traditional Chinese, light and dark.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/reference-board-dark.gif"><img src="docs/images/reference-board-light.gif" alt="A walkthrough of Reverse Linked List playing step by step: prev, curr, and next move along the list, each step has a one-line caption, and the last steps add the complexity and an edge case"></picture>

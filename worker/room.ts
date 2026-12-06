@@ -1,9 +1,60 @@
 import { z } from 'zod';
+import { MAX_PEERS, PEER_COLORS, type Peer, type PeerColor } from '../src/collab/messages';
 import { applyOps, type Op } from '../src/collab/ops';
 import { BOARD_MAX_BYTES, boardDocSchema, boardElementSchema, boardStepSchema, type BoardDoc } from '../src/schema';
 
 // 共用房間的規則，不碰 Cloudflare 的 API，可以直接單元測試：
-// 檢查用戶端送來的訊息、套用修改、白板不能超過大小上限。
+// 檢查用戶端送來的訊息、套用修改、白板不能超過大小上限、房間有沒有位子、每條連線送多快。
+
+/**
+ * 用只能看的連結進來的人最多幾個。跟能改的人分開算：只能看的連結比較常傳出去，
+ * 看的人再多也不能把房間擠滿、讓能改的人進不來
+ */
+export const MAX_VIEWERS = 16;
+
+/** 房間還有沒有位子給這個人：能改的人最多 MAX_PEERS 個，只能看的人另外最多 MAX_VIEWERS 個 */
+export function hasSeat(peers: readonly Peer[], viewer: boolean): boolean {
+  const same = peers.filter((peer) => (peer.viewer ?? false) === viewer).length;
+  return same < (viewer ? MAX_VIEWERS : MAX_PEERS);
+}
+
+/** 新來的人的顏色：房間裡用得最少的那個（一樣少就照順序），八個人以內每人都不一樣 */
+export function pickColor(peers: readonly Peer[]): PeerColor {
+  const used = (color: PeerColor) => peers.filter((peer) => peer.color === color).length;
+  return PEER_COLORS.reduce((best, color) => (used(color) < used(best) ? color : best));
+}
+
+/** 一條連線還剩多少額度（token bucket）：tokens 是還能送幾則，at 是上次算的時間 */
+export interface Allowance {
+  tokens: number;
+  at: number;
+}
+
+/** 最多一口氣幾則，之後每秒補幾則 */
+export interface Rate {
+  burst: number;
+  perSecond: number;
+}
+
+/**
+ * 每條連線送訊息的速度。白板自己最多每 50 毫秒送一批修改、每 50 毫秒送一次游標，加起來一秒 40 則左右；
+ * 超過很多的是腳本，不是有人在畫
+ */
+export const MESSAGE_RATE: Rate = { burst: 100, perSecond: 50 };
+
+/**
+ * 每條連線被退回的次數。退回一次伺服器就重送整張白板（最大 400KB），不限制的話一直送壞掉的訊息，
+ * 就能讓伺服器一直送大量資料。正常的白板被退回後會丟掉那批、不再重送，不會連續退回
+ */
+export const REJECT_RATE: Rate = { burst: 5, perSecond: 0.1 };
+
+/** 用掉一則額度；用完了 ok 是 false。回傳新的額度，不改原本的 */
+export function spend(rate: Rate, allowance: Allowance | undefined, now: number): { ok: boolean; allowance: Allowance } {
+  const before = allowance ?? { tokens: rate.burst, at: now };
+  const tokens = Math.min(rate.burst, before.tokens + (Math.max(0, now - before.at) / 1000) * rate.perSecond);
+  if (tokens < 1) return { ok: false, allowance: { tokens, at: now } };
+  return { ok: true, allowance: { tokens: tokens - 1, at: now } };
+}
 
 const elementId = z.string().regex(/^[a-z0-9]{1,12}$/);
 const point = z.object({ x: z.number().finite().min(-1e6).max(1e6), y: z.number().finite().min(-1e6).max(1e6) });

@@ -59,7 +59,7 @@ export const en: Messages = {
     people: (n) => `${n} ${n === 1 ? 'person' : 'people'} here`,
     connecting: 'Connecting…',
     offline: 'Offline, reconnecting…',
-    full: 'This room is full (8 people max)',
+    full: 'This room is full (8 people can edit and 16 can watch)',
     tooLarge: 'Board too big to share, so your last change was undone',
     rejected: 'The room didn’t accept your last change, so it was undone',
   },

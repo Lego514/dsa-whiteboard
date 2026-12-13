@@ -61,6 +61,49 @@ describe('pasting a whole example', () => {
     expect(courses.elements[0]).toMatchObject({ type: 'graph', directed: true });
   });
 
+  it('points prerequisites in the order the courses are taken', () => {
+    // [1,0] 是「修 1 之前要先修 0」：箭頭從 0 指到 1
+    const courses = draw('numCourses = 3, prerequisites = [[1,0],[2,1]]');
+    expect(courses.elements[0]).toMatchObject({ nodes: ['0', '1', '2'], edges: [{ a: 0, b: 1 }, { a: 1, b: 2 }] });
+    // 其他有向圖照原本的方向
+    expect(draw('n = 3, flights = [[0,1,100],[1,2,50]]').elements[0]).toMatchObject({ edges: [{ a: 0, b: 1, w: '100' }, { a: 1, b: 2, w: '50' }] });
+  });
+
+  it('turns pos into the cycle of the linked list', () => {
+    const doc = draw('head = [3,2,0,-4], pos = 1');
+    expect(kinds(doc)).toEqual(['list:linked:head']);
+    expect(doc.elements[0]).toMatchObject({ cycle: 1 });
+    // -1 是沒有環：尾巴接 null，pos 也不用另外畫
+    const open = draw('head = [1,2], pos = -1');
+    expect(kinds(open)).toEqual(['list:linked:head']);
+    expect(open.elements[0]).not.toHaveProperty('cycle');
+    // 沒有鏈結串列、或不是有效的位置：照樣是變數
+    expect(kinds(draw('nums = [1,2], pos = 1'))).toEqual(['list:array:nums', 'var:pos=1']);
+    expect(kinds(draw('head = [1,2], pos = 5'))).toEqual(['list:linked:head', 'var:pos=5']);
+  });
+
+  it('draws a list of lists as one linked list each', () => {
+    const doc = draw('lists = [[1,4,5],[1,3,4],[2,6]]');
+    expect(kinds(doc)).toEqual(['list:linked:lists[0]', 'list:linked:lists[1]', 'list:linked:lists[2]']);
+    expect(doc.elements.map((el) => (el as ElementOf<'list'>).items)).toEqual([['1', '4', '5'], ['1', '3', '4'], ['2', '6']]);
+    expect(kinds(draw('lists = [[]]'))).toEqual(['list:linked:lists[0]']);
+  });
+
+  it('keeps words readable: wide cells when they fit, one line of text when they do not', () => {
+    // 一般的格子放得下 4 個字
+    expect(kinds(draw('words = ["wrt","er","rftt"]'))).toEqual(['list:array:words']);
+    const wide = draw('strs = ["flower","flow","flight"]');
+    expect(kinds(wide)).toEqual(['table:table:strs']);
+    expect((wide.elements[0] as ElementOf<'table'>).rows).toEqual([['0', '1', '2'], ['flower', 'flow', 'flight']]);
+    expect(kinds(draw('words = ["i","love","leetcode"]'))).toEqual(['var:words=["i","love","leetcode"]']);
+    // 整串太長、寫成變數會被切掉：還是陣列，每個字都在
+    const long = draw(`words = [${Array.from({ length: 9 }, () => '"leetcode"').join(',')}]`);
+    expect(kinds(long)).toEqual(['list:array:words']);
+    expect((long.elements[0] as ElementOf<'list'>).items).toHaveLength(9);
+    // 數字陣列要能放指標，再長也留著陣列
+    expect(kinds(draw('nums = [10000,3]'))).toEqual(['list:array:nums']);
+  });
+
   it('draws intervals, grids, and dicts', () => {
     const merged = draw('intervals = [[1,3],[6,9]], newInterval = [2,5]');
     expect(kinds(merged)).toEqual(['intervals:intervals']);

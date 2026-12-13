@@ -48,7 +48,7 @@
         "r": 5,
         "c": 3
       },
-      "deps": "upLeftDiag",
+      "deps": "diag",
       "rowHead": [
         "",
         "a",
@@ -68,7 +68,7 @@
       "type": "var",
       "id": "ans",
       "x": 0,
-      "y": 330,
+      "y": 346,
       "name": "LCS",
       "value": "\"ace\", length 3"
     },
@@ -140,35 +140,31 @@
               ""
             ],
             [
-              "",
-              "",
-              "",
-              ""
-            ],
-            [
-              "",
+              "0",
               "",
               "",
               ""
             ],
             [
-              "",
+              "0",
               "",
               "",
               ""
             ],
             [
+              "0",
               "",
+              "",
+              ""
+            ],
+            [
+              "0",
               "",
               "",
               ""
             ]
           ],
-          "at": {
-            "r": 1,
-            "c": 0
-          },
-          "deps": "upLeftDiag",
+          "deps": "diag",
           "rowHead": [
             "",
             "a",
@@ -222,13 +218,13 @@
               ""
             ],
             [
-              "",
+              "0",
               "",
               "",
               ""
             ],
             [
-              "",
+              "0",
               "",
               "",
               ""
@@ -238,7 +234,7 @@
             "r": 3,
             "c": 2
           },
-          "deps": "upLeftDiag",
+          "deps": "diag",
           "rowHead": [
             "",
             "a",
@@ -308,7 +304,7 @@
             "r": 5,
             "c": 3
           },
-          "deps": "upLeftDiag",
+          "deps": "diag",
           "rowHead": [
             "",
             "a",
@@ -328,7 +324,7 @@
           "type": "var",
           "id": "ans",
           "x": 0,
-          "y": 330,
+          "y": 346,
           "name": "LCS",
           "value": "\"ace\", length 3"
         }
@@ -386,7 +382,7 @@
             "r": 5,
             "c": 3
           },
-          "deps": "upLeftDiag",
+          "deps": "diag",
           "rowHead": [
             "",
             "a",
@@ -406,7 +402,7 @@
           "type": "var",
           "id": "ans",
           "x": 0,
-          "y": 330,
+          "y": 346,
           "name": "LCS",
           "value": "\"ace\", length 3"
         },
@@ -475,7 +471,7 @@
             "r": 5,
             "c": 3
           },
-          "deps": "upLeftDiag",
+          "deps": "diag",
           "rowHead": [
             "",
             "a",
@@ -495,7 +491,7 @@
           "type": "var",
           "id": "ans",
           "x": 0,
-          "y": 330,
+          "y": 346,
           "name": "LCS",
           "value": "\"ace\", length 3"
         },

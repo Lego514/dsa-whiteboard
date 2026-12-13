@@ -259,8 +259,10 @@ const isInt = (v: unknown) => (typeof v === 'number' && Number.isInteger(v)) || 
  * - 鄰接串列：[[1,2],[0,3],[0],[1]]，第 i 項是 i 的鄰居；值從 1 開始時（Clone Graph）節點名稱也從 1 開始
  * - 節點不是數字也可以：[["a","b"],["b","c"]]
  * 寫了 edges 就當邊的清單；寫了 adj 或 graph 就當鄰接串列；都沒寫時，每一項都是兩、三個值就當邊的清單。
+ * 邊的清單也可以從 1 開始編號（Redundant Connection、Network Delay Time）；fromZero 是一律從 0 開始，
+ * 給「第 i 格就是節點 i」的並查集用。
  */
-export function parseGraph(text: string): ParsedGraph | { error: ParseError } {
+export function parseGraph(text: string, { fromZero = false }: { fromZero?: boolean } = {}): ParsedGraph | { error: ParseError } {
   const rows = readArray(text);
   const n = /\bn\s*=\s*(\d+)/.exec(text);
   if (!rows) return n && Number(n[1]) > 0 ? fromEdges(Number(n[1]), []) : { error: text.trim() ? 'badFormat' : 'empty' };
@@ -269,18 +271,23 @@ export function parseGraph(text: string): ParsedGraph | { error: ParseError } {
   const saysAdjacency = /\b(adj\w*|graph)\s*=/i.test(text) && !/\bedges\s*=/i.test(text);
   const looksLikeEdges = lists.length > 0 && lists.every((r) => r.length === 2 || r.length === 3);
   if (saysAdjacency || !looksLikeEdges) return fromAdjacency(lists);
-  return fromEdges(n ? Number(n[1]) : 0, lists);
+  return fromEdges(n ? Number(n[1]) : 0, lists, fromZero);
 }
 
-function fromEdges(n: number, rows: unknown[][]): ParsedGraph | { error: ParseError } {
+function fromEdges(n: number, rows: unknown[][], fromZero = false): ParsedGraph | { error: ParseError } {
   const ends = rows.flatMap((r) => [r[0], r[1]]);
   const numeric = ends.every(isInt);
   let nodes: string[];
   const index = new Map<string, number>();
   if (numeric) {
-    const count = Math.max(n, ...ends.map((v) => Number(v) + 1));
-    if (ends.some((v) => Number(v) < 0)) return { error: 'badFormat' };
-    nodes = Array.from({ length: count }, (_, i) => String(i));
+    const nums = ends.map(Number);
+    if (nums.some((v) => v < 0)) return { error: 'badFormat' };
+    const max = Math.max(-1, ...nums);
+    // 從 1 開始編號：沒有 0，而且沒寫 n、或 n 自己也是節點（從 0 開始的話 n 會超出範圍）。
+    // n 沒出現在邊裡就看不出來，照從 0 開始，0 是沒有邊的節點
+    const oneBased = !fromZero && max > 0 && !nums.includes(0) && (n === 0 || n === max);
+    const first = oneBased ? 1 : 0;
+    nodes = Array.from({ length: Math.max(n, max + 1 - first) }, (_, i) => String(i + first));
     nodes.forEach((v, i) => index.set(v, i));
   } else {
     nodes = [];

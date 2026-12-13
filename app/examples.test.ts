@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dpDependencies } from '../src/lib/model';
 import { DEFAULT_EXAMPLE, EXAMPLE_IDS, exampleOf, isExampleId } from './examples';
 
 describe('site examples', () => {
@@ -29,6 +30,22 @@ describe('site examples', () => {
       }
     }
     expect(twoWays).toEqual([]);
+  });
+
+  it('points DP arrows only at cells computed from others, coming from cells already filled in', () => {
+    // 第一列、第一欄是邊界，直接填 0，不是從別格算來：標在那裡會多畫一條箭頭
+    const wrong: string[] = [];
+    for (const id of EXAMPLE_IDS) {
+      for (const [n, step] of (exampleOf(id).doc.steps ?? []).entries()) {
+        for (const el of step.elements) {
+          if (el.type !== 'dp' || !el.at) continue;
+          const { r, c } = el.at;
+          const from = dpDependencies(el, el.at);
+          if (r === 0 || c === 0 || from.length === 0 || from.some((cell) => !el.cells[cell.r][cell.c])) wrong.push(`${id} step ${n + 1}: (${r}, ${c})`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('labels every example with a short topic in both languages, a different one each', () => {

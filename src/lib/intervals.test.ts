@@ -50,6 +50,9 @@ describe('interval layout', () => {
     expect([niceStep(10000), niceStep(3)]).toEqual([1000, 0.5]);
     // 沒有區間時是 0 到 10
     expect(intervalsLayout(iv(ivDoc([])))).toMatchObject({ lo: 0, hi: 10 });
+    // 端點都是整數時，刻度也只標整數；有小數才標半格
+    expect(intervalsLayout(iv(ivDoc([{ a: 1, b: 4 }, { a: 2, b: 3 }]))).ticks).toEqual([1, 2, 3, 4]);
+    expect(intervalsLayout(iv(ivDoc([{ a: 1, b: 2.5 }]))).step).toBeCloseTo(0.2);
   });
 
   it('stops the sweep line at every start and end, counting starts but not ends', () => {

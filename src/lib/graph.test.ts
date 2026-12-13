@@ -131,6 +131,15 @@ describe('building a graph from text', () => {
     expect(parseGraph('n = 3')).toEqual({ nodes: ['0', '1', '2'], edges: [] });
   });
 
+  it('numbers the nodes from 1 when the edges do, without an extra node 0', () => {
+    // Redundant Connection：沒有 n、也沒有 0
+    expect(parseGraph('edges = [[1,2],[1,3],[2,3]]')).toEqual({ nodes: ['1', '2', '3'], edges: [{ a: 0, b: 1 }, { a: 0, b: 2 }, { a: 1, b: 2 }] });
+    // Network Delay Time：n 自己也是一個節點
+    expect(parseGraph('n = 4, edges = [[2,1,1],[2,3,1],[3,4,1]]')).toMatchObject({ nodes: ['1', '2', '3', '4'], edges: [{ a: 1, b: 0, w: '1' }, { a: 1, b: 2, w: '1' }, { a: 2, b: 3, w: '1' }] });
+    // 從 0 開始、0 剛好沒有邊：n 沒有出現在邊裡，0 要留著
+    expect(parseGraph('n = 4, edges = [[1,2],[2,3]]')).toMatchObject({ nodes: ['0', '1', '2', '3'] });
+  });
+
   it('reads adjacency lists, 0- or 1-based, and tells directed from undirected', () => {
     // 每個節點有三個鄰居，看得出不是邊的清單
     expect(parseGraph('[[1,2,3],[0],[0],[0]]')).toEqual({

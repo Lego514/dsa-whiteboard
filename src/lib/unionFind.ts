@@ -273,7 +273,7 @@ export function parseUnionFind(text: string, byRank: boolean): { parent: number[
     if (parent.some((_, i) => parent[ufRoot(parent, i)] !== ufRoot(parent, i))) return { error: 'badFormat' };
     return { parent, ...(byRank ? { rank: heights(parent) } : {}) };
   }
-  const graph = parseGraph(text);
+  const graph = parseGraph(text, { fromZero: true });
   if ('error' in graph) return graph;
   if (!graph.nodes.every((v, i) => v === String(i))) return { error: 'badFormat' };
   if (graph.nodes.length > UF_MAX) return { error: 'tooMany' };

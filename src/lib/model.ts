@@ -1674,7 +1674,9 @@ export function intervalsLayout(el: ElementOf<'intervals'>): IntervalsLayout {
   const values = el.items.flatMap((item) => [item.a, item.b]).concat(el.sweep === undefined ? [] : [el.sweep]);
   const min = values.length > 0 ? Math.min(...values) : 0;
   const max = values.length > 0 ? Math.max(...values) : 10;
-  const step = niceStep(max - min);
+  // 端點都是整數時不標半格（1.5、2.5）：題目裡沒有這些值，只會多出一排用不到的刻度
+  const whole = values.every(Number.isInteger);
+  const step = whole ? Math.max(1, niceStep(max - min)) : niceStep(max - min);
   const lo = Math.floor(min / step) * step;
   const hi = Math.max(lo + step, Math.ceil(max / step) * step);
   const width = Math.min(IV_MAX_W, Math.max(IV_MIN_W, (hi - lo) * IV_UNIT));

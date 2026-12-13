@@ -53,14 +53,15 @@ Everything the board can draw, and how each piece behaves. Back to the [README](
   - With "Record each line" on, every move first saves the board as a step with the line that just ran highlighted. Update the variables and arrays beside it as you go, and playback replays the whole run, with room for a one-line note per step.
 - **Paste example** (top of the palette) draws a problem's whole Input at once: `nums = [2,7,11,15], target = 9` becomes an array and a variable, selected together so the group can be dragged into place.
   - Copying the example straight from LeetCode works, `Input:` and `Output:` included.
-  - Names decide the shape: `root` is a tree, `head` or `l1` a linked list, `edges` or `prerequisites` with `n` or `numCourses` a graph (directed for prerequisites), `intervals` with an optional `newInterval` a number line, other 2D arrays a grid, and objects a dict.
-  - Strings are split into characters, and numbers and booleans become variables.
+  - Names decide the shape: `root` is a tree, `head` or `l1` a linked list, `lists` one linked list each, `edges` or `prerequisites` with `n` or `numCourses` a graph, `intervals` with an optional `newInterval` a number line, other 2D arrays a grid, and objects a dict.
+  - `pos` after a linked list draws the cycle back to that node. For `prerequisites`, `[1,0]` points from 0 to 1, the order the courses are taken.
+  - Strings are split into characters, and numbers and booleans become variables. A list with words too long for a cell becomes a table with the indexes on top, or one line of text when a word is over six characters.
 - **Build from text**: arrays, stacks, queues, heaps, sets, dicts, 2D arrays, linked lists, trees, graphs, recursion trees, Union-Find, tries, bits, DP tables, and intervals can all be filled by pasting a problem's example instead of typing cell by cell:
   - `nums = [2,7,11,15], target = 9` takes the first value and renames the element `nums`
   - `"abcabcbb"` splits into characters
   - `{'a': 1}` or JSON for dicts, and `[[1,0],[0,1]]` for grids
   - `1->2->3` and `head = [...]` for linked lists, and LeetCode's level order `[3,9,20,null,null,15,7]` for trees
-  - `n = 5, edges = [[0,1],[0,2]]` (with optional weights) or an adjacency list (0- or 1-based) for graphs
+  - `n = 5, edges = [[0,1],[0,2]]` (with optional weights) or an adjacency list for graphs, with nodes numbered from 0 or from 1
   - an indented outline for recursion trees, one call per line, such as `f(3) => 2` with `n-1 | f(2)` underneath (`|` puts a label on the edge, `=>` adds a return value); the output of the `tree` command also works
   - the problem's own input for DP tables: `text1 = "abcde", text2 = "ace"` makes a 6×4 table with the letters beside it, `m = 3, n = 7` a 3×7 grid, `n = 5` six cells, `coins = [1,2,5], amount = 11` twelve cells that look back 1, 2, and 5, and `s = "226"` or `nums = [...]` a row labeled with the characters or numbers
   - `n = 5, edges = [[0,1],[1,2]]` (merged in order) or `parent = [0,0,1]` for Union-Find, `["apple","app"]` for tries, and `n = 11`, `0b1011`, or LeetCode's 32-character bit strings for bits

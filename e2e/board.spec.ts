@@ -400,6 +400,36 @@ test('on a phone: templates come first, Build from text fits, and a crowded boar
   expect(percent).toBeGreaterThanOrEqual(50);
 });
 
+test('on a phone, zooms out just enough to show all of an example that is wider than the screen', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  const draw = async (example: string) => {
+    await page.getByRole('button', { name: /^Paste example/ }).click();
+    const box = page.getByRole('textbox', { name: 'Problem example' });
+    await box.fill(example);
+    await box.press('Control+Enter');
+  };
+  const percent = async () => Number((await page.locator('.board-zoom-value').innerText()).replace('%', ''));
+
+  // 放得下的不動
+  await draw('nums = [2,7,11,15]');
+  await expect(page.getByRole('group', { name: 'Array nums: 2, 7, 11, 15' })).toBeVisible();
+  expect(await percent()).toBe(100);
+
+  // 692：一整串字寫在一個變數框裡，比手機還寬
+  await draw('words = ["i","love","leetcode","i","love","coding"], k = 2');
+  const added = page.locator('.board-el[data-selected]');
+  await expect(added).toHaveCount(2);
+  const canvas = (await page.getByRole('region', { name: 'Whiteboard canvas' }).boundingBox())!;
+  for (const el of await added.all()) {
+    const box = (await el.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  }
+  expect(await percent()).toBeGreaterThanOrEqual(50);
+  expect(await percent()).toBeLessThan(100);
+});
+
 test('clears the canvas after confirming, and undo brings it back', async ({ page }) => {
   await page.goto('./');
   const clear = page.getByRole('button', { name: 'Clear canvas' });

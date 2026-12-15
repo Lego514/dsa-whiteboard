@@ -118,6 +118,11 @@ export function tableHeadH(el: ElementOf<'table'>): number {
   return el.variant === 'grid' || el.variant === 'dict' ? INDEX_H : 0;
 }
 
+/** 變數框還沒畫出來、量不到時的寬度：照字數算（15px 的等寬字一個字 9），短的當 110 */
+const VAR_MIN_W = 110;
+const VAR_PAD = 12;
+const VAR_CHAR_W = 9;
+
 /**
  * 結構化元件的大小由內容決定，畫面照這個尺寸畫；
  * 文字、變數和複雜度區塊的高度會隨內容變，畫面量到的大小傳進 measured。
@@ -180,7 +185,7 @@ export function sizeOf(el: Placed, measured?: { w: number; h: number }): { w: nu
       if (el.variant === 'code') return codeSize(el);
       return measured ?? { w: el.w, h: el.variant === 'heading' ? 36 : 44 };
     case 'var':
-      return measured ?? { w: 110, h: 36 };
+      return measured ?? { w: Math.max(VAR_MIN_W, VAR_PAD * 2 + `${el.name} = ${el.value}`.length * VAR_CHAR_W), h: 36 };
     case 'complexity':
       return { w: COMPLEXITY_W, h: Math.max(COMPLEXITY_H, measured?.h ?? 0) };
     case 'shape':
@@ -2485,24 +2490,40 @@ export function revealShiftX(target: Rect, viewport: Rect, margin = 12): number 
   return right - (target.x + target.w);
 }
 
-/**
- * 剛加進來的東西要整個看得到：先左右挪進畫面，再上下挪到浮在畫布上的列（逐步播放、選取列、工具列、縮放）之間。
- * 只算左右跟它重疊的列；在畫面上半的列擋上面，下半的擋下面。比空間還大時對齊左邊、上面
- */
-export function revealInside(target: Rect, viewport: Rect, overlays: readonly Rect[], margin = 12): Point {
-  const dx = revealShiftX(target, viewport, margin);
-  const x = target.x + dx;
+/** 浮在畫布上的列之間，上下還空著的範圍；只算左右跟這一段重疊的列，在畫面上半的擋上面，下半的擋下面 */
+function clearBand(x: number, w: number, viewport: Rect, overlays: readonly Rect[], margin: number): { top: number; bottom: number } {
   const middle = viewport.y + viewport.h / 2;
   let top = viewport.y + margin;
   let bottom = viewport.y + viewport.h - margin;
   for (const o of overlays) {
-    if (o.x >= x + target.w || x >= o.x + o.w) continue;
+    if (o.x >= x + w || x >= o.x + o.w) continue;
     if (o.y + o.h / 2 < middle) top = Math.max(top, o.y + o.h + margin);
     else bottom = Math.min(bottom, o.y - margin);
   }
+  return { top, bottom };
+}
+
+/**
+ * 剛加進來的東西要整個看得到：先左右挪進畫面，再上下挪到浮在畫布上的列（逐步播放、選取列、工具列、縮放）之間。
+ * 比空間還大時對齊左邊、上面
+ */
+export function revealInside(target: Rect, viewport: Rect, overlays: readonly Rect[], margin = 12): Point {
+  const dx = revealShiftX(target, viewport, margin);
+  const { top, bottom } = clearBand(target.x + dx, target.w, viewport, overlays, margin);
   if (target.y >= top && target.y + target.h <= bottom) return { x: dx, y: 0 };
   if (target.h > bottom - top || target.y < top) return { x: dx, y: top - target.y };
   return { x: dx, y: bottom - (target.y + target.h) };
+}
+
+/**
+ * 剛加進來的東西要縮成幾倍，才放得進畫面上空著的範圍（手機比較窄，八格的陣列就放不下）；放得下就是 1。
+ * 上下的列之間根本沒有空位時（手機橫著拿）縮小也沒用，只看寬度
+ */
+export function revealScale(target: Rect, viewport: Rect, overlays: readonly Rect[], margin = 12): number {
+  const free = viewport.w - margin * 2;
+  const x = target.x + revealShiftX(target, viewport, margin);
+  const { top, bottom } = clearBand(x, Math.min(target.w, free), viewport, overlays, margin);
+  return Math.min(1, free / target.w, bottom > top ? (bottom - top) / target.h : 1);
 }
 
 export function revealShift(target: Rect, bar: Rect, viewport: Rect, margin = 12): number {

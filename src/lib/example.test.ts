@@ -104,6 +104,14 @@ describe('pasting a whole example', () => {
     expect(kinds(draw('nums = [10000,3]'))).toEqual(['list:array:nums']);
   });
 
+  it('puts a long line of text in the middle, not starting from the middle', () => {
+    // 還沒畫出來、量不到寬度的時候照字數算，不然會當成短的變數，整條偏到右邊
+    const doc = draw('words = ["i","love","leetcode","i","love","coding"]');
+    const rect = rectOf(doc, doc.elements[0] as Placed);
+    expect(rect.w).toBeGreaterThan(400);
+    expect(Math.abs(rect.x + rect.w / 2)).toBeLessThan(20);
+  });
+
   it('draws intervals, grids, and dicts', () => {
     const merged = draw('intervals = [[1,3],[6,9]], newInterval = [2,5]');
     expect(kinds(merged)).toEqual(['intervals:intervals']);

@@ -950,13 +950,22 @@ function Editor<R>({
     return { x: r.left, y: r.top, w: r.width, h: r.height };
   };
 
-  /** 把剛加進來的那一組挪進畫面，讓開上下的列 */
+  /** 把剛加進來的那一組挪進畫面，讓開上下的列；放不下（多半是手機）就縮小到放得下，但不小到字看不清楚 */
   const revealGroup = (viewport: HTMLElement, ids: readonly string[]) => {
     const boxes = ids.flatMap((id) => [...viewport.querySelectorAll(`[data-el="${id}"]`)]).map(boxOf);
     if (boxes.length === 0) return;
     const overlays = [...viewport.querySelectorAll(OVERLAYS)].map(boxOf);
-    const shift = m.revealInside(boxes.reduce(m.unionRect), boxOf(viewport), overlays);
-    if (shift.x !== 0 || shift.y !== 0) setView((v) => ({ ...v, x: v.x + shift.x, y: v.y + shift.y }));
+    const group = boxes.reduce(m.unionRect);
+    const frame = boxOf(viewport);
+    const zoom = Math.max(Math.min(view.zoom, READABLE_ZOOM), view.zoom * m.revealScale(group, frame, overlays));
+    const k = zoom / view.zoom;
+    // 以那一組的中心縮小，再照縮小後的大小挪位置
+    const center = { x: group.x + group.w / 2, y: group.y + group.h / 2 };
+    const shrunk = { x: center.x - (group.w * k) / 2, y: center.y - (group.h * k) / 2, w: group.w * k, h: group.h * k };
+    const shift = m.revealInside(shrunk, frame, overlays);
+    if (k === 1 && shift.x === 0 && shift.y === 0) return;
+    const at = { x: center.x - frame.x, y: center.y - frame.y };
+    setView((v) => ({ zoom, x: at.x - (at.x - v.x) * k + shift.x, y: at.y - (at.y - v.y) * k + shift.y }));
   };
 
   /** 選到的東西（或選到的那一格、那條邊）被選取列擋住時，把畫面上下挪開 */

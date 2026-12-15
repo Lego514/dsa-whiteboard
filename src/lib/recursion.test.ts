@@ -18,6 +18,7 @@ import {
   recursionStep,
   repeatColors,
   revealInside,
+  revealScale,
   revealShift,
   revealShiftX,
   unionRect,
@@ -288,6 +289,29 @@ describe('showing what was just added', () => {
 
   it('lines up the top when it is taller than the free space', () => {
     expect(revealInside({ x: 380, y: 200, w: 300, h: 900 }, desktop, overlays)).toEqual({ x: 0, y: -130 });
+  });
+
+  it('shrinks what is wider or taller than the free space, and leaves the rest at its size', () => {
+    const phone = { x: 0, y: 134, w: 390, h: 710 };
+    const bars = [
+      { x: 12, y: 146, w: 138, h: 40 },
+      { x: 208, y: 146, w: 170, h: 40 },
+      { x: 12, y: 724, w: 366, h: 44 },
+    ];
+    expect(revealScale({ x: 60, y: 400, w: 300, h: 120 }, phone, bars)).toBe(1);
+    // 左右各留 12，剩 366
+    expect(revealScale({ x: 12, y: 400, w: 732, h: 120 }, phone, bars)).toBe(0.5);
+    // 上面的列到 186、下面的列從 724 開始，各留 12，剩 514
+    expect(revealScale({ x: 60, y: 200, w: 300, h: 1028 }, phone, bars)).toBe(0.5);
+  });
+
+  it('does not shrink for a height no size could fit, like a phone on its side', () => {
+    const low = { x: 0, y: 0, w: 800, h: 120 };
+    const bars = [
+      { x: 0, y: 0, w: 800, h: 50 },
+      { x: 0, y: 70, w: 800, h: 50 },
+    ];
+    expect(revealScale({ x: 100, y: 20, w: 300, h: 100 }, low, bars)).toBe(1);
   });
 });
 
